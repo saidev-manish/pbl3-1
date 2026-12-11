@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Navigation, Share2, MapPin, Loader2, Copy, CheckCircle2, Radio } from 'lucide-react';
+import { Navigation, Share2, MapPin, Loader2, Copy, CheckCircle2, Radio, ShieldAlert, AlertTriangle, Siren, HeartPulse, Flame, Pill } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
   getCurrentPosition,
@@ -23,6 +23,23 @@ interface SharedLocation {
   shared_at?: string;
 }
 
+interface NearbySafetyPlace {
+  name: string;
+  category: 'Restricted' | 'Danger';
+  reason: string;
+  distanceMeters: number;
+  latitude: number;
+  longitude: number;
+}
+
+interface NearbyEmergencyService {
+  name: string;
+  category: 'Police' | 'Hospital' | 'Fire Station' | 'Pharmacy';
+  distanceMeters: number;
+  latitude: number;
+  longitude: number;
+}
+
 export default function MapPageContent() {
   const searchParams = useSearchParams();
   const shareToken = searchParams.get('share');
@@ -39,6 +56,9 @@ export default function MapPageContent() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const [viewMode, setViewMode] = useState<'self' | 'shared'>('self');
+  const [nearbySafetyPlaces, setNearbySafetyPlaces] = useState<NearbySafetyPlace[]>([]);
+  const [checkingSafety, setCheckingSafety] = useState(false);
+  const [nearbyEmergencyServices, setNearbyEmergencyServices] = useState<NearbyEmergencyService[]>([]);
 
   const loadSharedByToken = useCallback(async (token: string) => {
     const res = await fetch(`/api/locations/share?token=${encodeURIComponent(token)}`);
@@ -89,6 +109,26 @@ export default function MapPageContent() {
     init();
   }, [shareToken, loadSharedByToken, loadActiveShare]);
 
+  const checkNearbySafety = useCallback(async (pos: GeoPosition) => {
+    setCheckingSafety(true);
+    try {
+      const res = await fetch('/api/safety/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ latitude: pos.latitude, longitude: pos.longitude, email: user?.email }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setNearbySafetyPlaces(data.nearbySafetyPlaces || []);
+        setNearbyEmergencyServices(data.nearbyEmergencyServices || []);
+      }
+    } catch {
+      // The map remains usable when the external place directory is unavailable.
+    } finally {
+      setCheckingSafety(false);
+    }
+  }, [user]);
+
   useEffect(() => {
     if (!liveTracking || viewMode === 'shared') return;
 
@@ -96,12 +136,13 @@ export default function MapPageContent() {
       (pos) => {
         setPosition(pos);
         reverseGeocode(pos.latitude, pos.longitude).then(setAddress);
+        checkNearbySafety(pos);
       },
       (msg) => setError(msg)
     );
 
     return stop;
-  }, [liveTracking, viewMode]);
+  }, [liveTracking, viewMode, checkNearbySafety]);
 
   const refreshLocation = async () => {
     setLocating(true);
@@ -111,8 +152,10 @@ export default function MapPageContent() {
       setPosition(pos);
       const resolved = await reverseGeocode(pos.latitude, pos.longitude);
       setAddress(resolved);
+      await checkNearbySafety(pos);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not get your location.');
+      console.error('Location refresh error:', err);
+      setError('Could not get your location.');
     } finally {
       setLocating(false);
     }
@@ -160,7 +203,8 @@ export default function MapPageContent() {
       }
     } catch (err) {
       if (err instanceof Error && err.name !== 'AbortError') {
-        setError(err.message);
+        console.error('Location sharing error:', err);
+        setError('Could not share your location.');
       }
     } finally {
       setSharing(false);
@@ -286,6 +330,33 @@ export default function MapPageContent() {
           </div>
         )}
 
+        {viewMode === 'self' && position && (
+          <div className="card" style={{ position: 'absolute', top: '1rem', right: activeShare ? '1rem' : 'auto', left: activeShare ? 'auto' : '1rem', marginTop: activeShare ? '13rem' : '15rem', padding: '1rem', width: 'min(310px, calc(100% - 2rem))', maxHeight: '240px', overflowY: 'auto', border: nearbySafetyPlaces.some((place) => place.category === 'Danger') ? '1px solid #fecaca' : '1px solid #fde68a' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, marginBottom: '0.35rem', color: '#92400e' }}>
+              {nearbySafetyPlaces.some((place) => place.category === 'Danger') ? <AlertTriangle size={17} color="var(--danger)" /> : <ShieldAlert size={17} color="var(--warning)" />}
+              Nearby Safety Notices
+            </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginBottom: '0.65rem' }}>
+              {checkingSafety ? 'Checking places within 5 km...' : nearbySafetyPlaces.length ? 'Stay alert near these mapped places:' : 'No mapped restricted or danger places found within 5 km.'}
+            </div>
+            {nearbySafetyPlaces.map((place) => (
+              <a
+                key={`${place.category}-${place.name}-${place.latitude}-${place.longitude}`}
+                href={buildGoogleMapsUrl(place.latitude, place.longitude)}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: 'block', padding: '0.55rem 0', borderTop: '1px solid #e5e7eb', color: 'inherit', textDecoration: 'none' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.8rem', fontWeight: 700 }}>
+                  <span>{place.name}</span>
+                  <span style={{ whiteSpace: 'nowrap', color: place.category === 'Danger' ? 'var(--danger)' : '#b45309' }}>{place.category}</span>
+                </div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: '0.15rem' }}>{place.reason} · {place.distanceMeters < 1000 ? `${place.distanceMeters} m` : `${(place.distanceMeters / 1000).toFixed(1)} km`} away</div>
+              </a>
+            ))}
+          </div>
+        )}
+
         {viewMode === 'self' && (
           <div className="card" style={{ position: 'absolute', bottom: '1.5rem', left: '1.5rem', padding: '1rem', width: '220px' }}>
             <div style={{ fontWeight: 'bold', marginBottom: '0.75rem', fontSize: '0.875rem' }}>Live Tracking</div>
@@ -313,6 +384,36 @@ export default function MapPageContent() {
               <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: 'var(--danger)' }} />
               <span style={{ fontSize: '0.875rem' }}>High Risk</span>
             </div>
+          </div>
+        )}
+
+        {viewMode === 'self' && position && (
+          <div className="card" style={{ position: 'absolute', bottom: '1.5rem', right: '1.5rem', padding: '1rem', width: 'min(330px, calc(100% - 2rem))', maxHeight: '280px', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, marginBottom: '0.35rem', color: 'var(--primary)' }}>
+              <Siren size={17} /> Nearby Emergency Services
+            </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginBottom: '0.65rem' }}>
+              {checkingSafety ? 'Finding services within 5 km...' : nearbyEmergencyServices.length ? 'Tap a service for directions.' : 'No mapped emergency services found within 5 km.'}
+            </div>
+            {nearbyEmergencyServices.map((service) => {
+              const ServiceIcon = service.category === 'Police' ? Siren : service.category === 'Hospital' ? HeartPulse : service.category === 'Fire Station' ? Flame : Pill;
+              return (
+                <a
+                  key={`${service.category}-${service.name}-${service.latitude}-${service.longitude}`}
+                  href={buildGoogleMapsUrl(service.latitude, service.longitude)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.55rem 0', borderTop: '1px solid #e5e7eb', color: 'inherit', textDecoration: 'none' }}
+                >
+                  <ServiceIcon size={16} color={service.category === 'Hospital' ? 'var(--danger)' : 'var(--primary)'} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{service.name}</span>
+                    <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--text-light)' }}>{service.category}</span>
+                  </span>
+                  <span style={{ whiteSpace: 'nowrap', fontSize: '0.72rem', color: 'var(--text-light)' }}>{service.distanceMeters < 1000 ? `${service.distanceMeters} m` : `${(service.distanceMeters / 1000).toFixed(1)} km`}</span>
+                </a>
+              );
+            })}
           </div>
         )}
       </div>

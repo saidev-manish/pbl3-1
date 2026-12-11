@@ -83,7 +83,7 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Admin API /api/users GET error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to retrieve users' }, { status: 500 });
   }
 }
 
@@ -114,6 +114,6 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ success: true, message: 'User record deleted successfully from database.' });
   } catch (error: any) {
     console.error('Admin API /api/users DELETE error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to delete user' }, { status: 500 });
   }
 }

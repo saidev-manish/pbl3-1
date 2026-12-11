@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Admin API /api/audit-logs GET error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to retrieve audit logs' }, { status: 500 });
   }
 }
 
@@ -84,6 +84,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, message: 'Audit event logged successfully' });
   } catch (error: any) {
     console.error('Admin API /api/audit-logs POST error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to record audit event' }, { status: 500 });
   }
 }

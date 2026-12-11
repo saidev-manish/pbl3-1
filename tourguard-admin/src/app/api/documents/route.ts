@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, documents });
   } catch (error: any) {
     console.error('Admin API /api/documents GET error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to retrieve documents' }, { status: 500 });
   }
 }
 
@@ -159,7 +159,7 @@ export async function PATCH(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Admin API /api/documents PATCH error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to update document' }, { status: 500 });
   }
 }
 
@@ -198,6 +198,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true, message: 'Document deleted from database' });
   } catch (error: any) {
     console.error('Admin API /api/documents DELETE error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to delete document' }, { status: 500 });
   }
 }

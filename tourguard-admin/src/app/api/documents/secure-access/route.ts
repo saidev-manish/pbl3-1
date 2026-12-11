@@ -92,6 +92,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Admin API /api/documents/secure-access GET error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to retrieve document' }, { status: 500 });
   }
 }

@@ -15,7 +15,11 @@ import { User, Phone, Shield, Save, LogOut, CheckCircle2, AlertCircle } from 'lu
 import { supabase } from '../lib/supabase';
 
 // Change IP if testing on physical android device / emulator
-const API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+if (!API_URL) {
+  throw new Error('Missing EXPO_PUBLIC_API_URL');
+}
 
 export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);

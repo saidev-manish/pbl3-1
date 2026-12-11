@@ -121,7 +121,8 @@ export default function DigitalIdPage() {
       };
       reader.readAsDataURL(selectedFile);
     } catch (err: any) {
-      alert(err.message || 'An error occurred during upload.');
+      console.error('Document upload error:', err);
+      alert('An error occurred during upload.');
       setUploading(false);
     }
   };

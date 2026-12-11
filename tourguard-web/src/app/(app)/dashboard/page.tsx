@@ -40,6 +40,12 @@ export default function DashboardPage() {
     color: string;
     factors: string[];
   } | null>(null);
+  const [showIncidentForm, setShowIncidentForm] = useState(false);
+  const [incidentType, setIncidentType] = useState('General Safety Concern');
+  const [incidentDescription, setIncidentDescription] = useState('');
+  const [incidentSeverity, setIncidentSeverity] = useState('Medium');
+  const [incidentMessage, setIncidentMessage] = useState('');
+  const [submittingIncident, setSubmittingIncident] = useState(false);
 
   const calculateSafety = async (latitude?: number, longitude?: number) => {
     try {
@@ -146,12 +152,66 @@ export default function DashboardPage() {
     });
   }, []);
 
-  const triggerEmergencySOS = () => {
+  const submitIncident = async (type: string, severity: string, description: string) => {
+    if (!user?.email) return false;
+
+    let coordinates: { latitude?: number; longitude?: number } = {};
+    if (typeof window !== 'undefined' && navigator.geolocation) {
+      try {
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 4000 });
+        });
+        coordinates = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      } catch {
+        // Reports can still be submitted without GPS coordinates.
+      }
+    }
+
+    const res = await fetch('/api/incidents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_email: user.email,
+        user_name: user.name,
+        type,
+        severity,
+        description,
+        ...coordinates,
+      }),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error);
+    return true;
+  };
+
+  const triggerEmergencySOS = async () => {
     if (confirm('🚨 ACTIVATE EMERGENCY SOS?\n\nThis will instantly dispatch your live GPS location and identity details to police and emergency responders.')) {
       setActiveSOS(true);
+      try {
+        await submitIncident('Emergency SOS', 'Critical', 'Emergency SOS activated by tourist. Immediate response requested.');
+      } catch (error) {
+        console.error('SOS incident creation error:', error);
+      }
       setTimeout(() => {
         alert('✅ Emergency SOS Alert Transmitted!\nLocal authorities and police response units have received your signal.');
       }, 800);
+    }
+  };
+
+  const handleIncidentSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmittingIncident(true);
+    setIncidentMessage('');
+    try {
+      await submitIncident(incidentType, incidentSeverity, incidentDescription);
+      setIncidentDescription('');
+      setShowIncidentForm(false);
+      setIncidentMessage('Incident report submitted. An officer will review it shortly.');
+    } catch (error) {
+      console.error('Incident report error:', error);
+      setIncidentMessage('Unable to submit the incident report.');
+    } finally {
+      setSubmittingIncident(false);
     }
   };
 
@@ -246,6 +306,44 @@ export default function DashboardPage() {
           </button>
         </div>
       )}
+
+      {incidentMessage && (
+        <div className="card" style={{ marginBottom: '1.5rem', padding: '0.85rem 1rem', color: incidentMessage.startsWith('Unable') ? '#991B1B' : '#047857', background: incidentMessage.startsWith('Unable') ? '#FEF2F2' : '#ECFDF5' }}>
+          {incidentMessage}
+        </div>
+      )}
+
+      <div className="card" style={{ marginBottom: '2rem', padding: '1.25rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontWeight: 800, color: '#0F2C59' }}>Report a safety incident</div>
+            <div style={{ color: '#6B7280', fontSize: '0.85rem', marginTop: '0.25rem' }}>Share a concern with the TourGuard response team.</div>
+          </div>
+          <button className="btn btn-outline" onClick={() => setShowIncidentForm((open) => !open)}>
+            {showIncidentForm ? 'Close Report' : 'Report Incident'}
+          </button>
+        </div>
+        {showIncidentForm && (
+          <form onSubmit={handleIncidentSubmit} style={{ display: 'grid', gap: '0.75rem', marginTop: '1rem' }}>
+            <select className="input-field" value={incidentType} onChange={(event) => setIncidentType(event.target.value)}>
+              <option>General Safety Concern</option>
+              <option>Medical Emergency</option>
+              <option>Lost or Stranded</option>
+              <option>Theft or Harassment</option>
+              <option>Unsafe Location</option>
+            </select>
+            <select className="input-field" value={incidentSeverity} onChange={(event) => setIncidentSeverity(event.target.value)}>
+              <option value="Low">Low severity</option>
+              <option value="Medium">Medium severity</option>
+              <option value="High">High severity</option>
+            </select>
+            <textarea className="input-field" rows={3} value={incidentDescription} onChange={(event) => setIncidentDescription(event.target.value)} placeholder="Describe what happened and where..." required />
+            <button type="submit" className="btn btn-primary" disabled={submittingIncident}>
+              {submittingIncident ? 'Submitting...' : 'Submit Incident Report'}
+            </button>
+          </form>
+        )}
+      </div>
 
       {/* Overview 4 Quick Metric Cards Grid */}
       <div className="grid-cols-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', marginBottom: '2rem' }}>

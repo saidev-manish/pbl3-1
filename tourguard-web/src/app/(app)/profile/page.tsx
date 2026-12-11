@@ -86,8 +86,8 @@ export default function ProfilePage() {
 
       setMessage({ type: 'success', text: 'Personal information & emergency contacts saved successfully to database!' });
     } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : 'Save failed';
-      setMessage({ type: 'error', text: errorMsg });
+      console.error('Profile save error:', err);
+      setMessage({ type: 'error', text: 'Unable to save profile information.' });
     } finally {
       setSaving(false);
     }

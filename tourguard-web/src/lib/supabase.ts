@@ -1,6 +1,18 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://wppwfqinmsetcyvmezxw.supabase.co';
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_c-dJYIt7vexXRdCRVqZBKA_ifH3MdgV';
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+if (!supabaseUrl || !supabasePublishableKey) {
+	throw new Error('Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY');
+}
+
+const globalForSupabase = globalThis as typeof globalThis & {
+	__tourguardSupabase?: SupabaseClient;
+};
+
+export const supabase =
+	globalForSupabase.__tourguardSupabase ??
+	createClient(supabaseUrl, supabasePublishableKey);
+
+globalForSupabase.__tourguardSupabase = supabase;

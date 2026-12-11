@@ -146,7 +146,8 @@ export default function DocumentPortal({ user, onLogout }: DocumentPortalProps) 
         throw new Error(data.error || 'Upload failed');
       }
     } catch (err: any) {
-      setUploadMessage({ type: 'error', text: err.message || 'An error occurred during upload.' });
+      console.error('Document upload error:', err);
+      setUploadMessage({ type: 'error', text: 'An error occurred during upload.' });
     } finally {
       setUploading(false);
     }

@@ -17,6 +17,15 @@ interface TravelLocation {
   is_current: number;
 }
 
+interface SafetyCheckIn {
+  id: number;
+  place_name?: string;
+  latitude?: number;
+  longitude?: number;
+  status: string;
+  checked_in_at: string;
+}
+
 export default function TripPage() {
   const [user, setUser] = useState<{ email: string; name: string } | null>(null);
   const [locations, setLocations] = useState<TravelLocation[]>([]);
@@ -31,6 +40,8 @@ export default function TripPage() {
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [message, setMessage] = useState('');
+  const [checkIns, setCheckIns] = useState<SafetyCheckIn[]>([]);
+  const [checkingInId, setCheckingInId] = useState<number | null>(null);
 
   const fetchLocations = async (email: string) => {
     const res = await fetch(`/api/locations/travel?email=${encodeURIComponent(email)}`);
@@ -40,23 +51,31 @@ export default function TripPage() {
     }
   };
 
+  const fetchCheckIns = async (email: string) => {
+    const res = await fetch(`/api/safety/checkins?email=${encodeURIComponent(email)}`);
+    const data = await res.json();
+    if (data.success) setCheckIns(data.checkIns);
+  };
+
   useEffect(() => {
     const init = async () => {
       const cached = getStoredUser();
       if (cached?.email) {
         setUser(cached);
         fetchLocations(cached.email);
+        fetchCheckIns(cached.email);
         setLoading(false);
       }
 
       const { data: { session } } = await supabase.auth.getSession();
-      let currentUser = session?.user?.email
+      const currentUser = session?.user?.email
         ? { email: session.user.email, name: session.user.user_metadata?.name || 'User' }
         : cached;
 
       if (currentUser?.email) {
         setUser(currentUser);
         await fetchLocations(currentUser.email);
+        await fetchCheckIns(currentUser.email);
       }
       setLoading(false);
     };
@@ -82,6 +101,42 @@ export default function TripPage() {
       setMessage(err instanceof Error ? err.message : 'Could not get location.');
     } finally {
       setLocating(false);
+    }
+  };
+
+  const checkInSafely = async (location: TravelLocation) => {
+    if (!user?.email) return;
+    setCheckingInId(location.id);
+    setMessage('');
+
+    try {
+      let coordinates: { latitude?: number; longitude?: number } = {};
+      try {
+        const position = await getCurrentPosition();
+        coordinates = { latitude: position.latitude, longitude: position.longitude };
+      } catch {
+        // Check-ins remain available when location permission is unavailable.
+      }
+
+      const res = await fetch('/api/safety/checkins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user_email: user.email,
+          travel_location_id: location.id,
+          ...coordinates,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+
+      await fetchCheckIns(user.email);
+      setMessage(`Safety check-in recorded for ${location.place_name}.`);
+    } catch (error) {
+      console.error('Safety check-in error:', error);
+      setMessage('Could not record your safety check-in.');
+    } finally {
+      setCheckingInId(null);
     }
   };
 
@@ -119,7 +174,8 @@ export default function TripPage() {
       setShowForm(false);
       setMessage('Travel location saved.');
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Failed to save location.');
+      console.error('Travel location save error:', err);
+      setMessage('Failed to save location.');
     } finally {
       setSaving(false);
     }
@@ -286,6 +342,14 @@ export default function TripPage() {
                     <div style={{ color: 'var(--text)', fontSize: '0.85rem', marginTop: '0.35rem' }}>{loc.notes}</div>
                   )}
                   <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem' }}>
+                    <button
+                      className="btn btn-primary"
+                      style={{ padding: '0.35rem 0.65rem', fontSize: '0.8rem' }}
+                      onClick={() => checkInSafely(loc)}
+                      disabled={checkingInId === loc.id}
+                    >
+                      {checkingInId === loc.id ? 'Checking in...' : 'I am safe'}
+                    </button>
                     {!loc.is_current && (
                       <button className="btn btn-outline" style={{ padding: '0.35rem 0.65rem', fontSize: '0.8rem' }} onClick={() => setAsCurrent(loc.id)}>
                         Set as Current
@@ -300,6 +364,29 @@ export default function TripPage() {
                     </button>
                   </div>
                 </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="card" style={{ marginTop: '1.5rem' }}>
+        <h2 style={{ fontSize: '1.125rem', marginBottom: '1rem' }}>Recent Safety Check-ins</h2>
+        {checkIns.length === 0 ? (
+          <div style={{ color: 'var(--text-light)', fontSize: '0.875rem' }}>
+            No check-ins yet. Confirm that you are safe from a trip location after arrival.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            {checkIns.map((checkIn) => (
+              <div key={checkIn.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', padding: '0.65rem 0', borderBottom: '1px solid var(--border)' }}>
+                <div>
+                  <strong style={{ color: 'var(--success)' }}>{checkIn.status}</strong>
+                  <span style={{ marginLeft: '0.5rem' }}>{checkIn.place_name || 'Trip location'}</span>
+                </div>
+                <time style={{ color: 'var(--text-light)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+                  {new Date(checkIn.checked_in_at).toLocaleString()}
+                </time>
               </div>
             ))}
           </div>

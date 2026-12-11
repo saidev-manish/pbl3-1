@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, documents });
   } catch (error: any) {
     console.error('API /api/documents GET error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to retrieve documents' }, { status: 500 });
   }
 }
 
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, document: newDoc, message: 'Document uploaded and hashed successfully' });
   } catch (error: any) {
     console.error('API /api/documents POST error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to upload document' }, { status: 500 });
   }
 }
 
@@ -143,6 +143,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true, message: 'Document deleted successfully' });
   } catch (error: any) {
     console.error('API /api/documents DELETE error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to delete document' }, { status: 500 });
   }
 }

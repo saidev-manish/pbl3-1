@@ -90,6 +90,33 @@ export async function openDb() {
         is_active INTEGER DEFAULT 1,
         shared_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
+
+      CREATE TABLE IF NOT EXISTS safety_checkins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_email TEXT NOT NULL,
+        travel_location_id INTEGER,
+        latitude REAL,
+        longitude REAL,
+        status TEXT DEFAULT 'SAFE',
+        note TEXT,
+        checked_in_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS incidents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        incident_code TEXT UNIQUE NOT NULL,
+        user_email TEXT NOT NULL,
+        user_name TEXT,
+        type TEXT NOT NULL,
+        severity TEXT DEFAULT 'Medium',
+        description TEXT,
+        latitude REAL,
+        longitude REAL,
+        status TEXT DEFAULT 'Open',
+        assigned_to TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        resolved_at DATETIME
+      );
     `);
 
     const columns = await db.all(`PRAGMA table_info(users)`);

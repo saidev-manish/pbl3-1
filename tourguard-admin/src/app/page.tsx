@@ -8,20 +8,31 @@ export default function Dashboard() {
   const { role, hasPermission } = useRole();
   const [documents, setDocuments] = useState<any[]>([]);
   const [userList, setUserList] = useState<any[]>([]);
+  const [stats, setStats] = useState({
+    activeUsers: 0,
+    criticalIncidents: 0,
+    openIncidents: 0,
+    recentAuditEvents: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [previewDoc, setPreviewDoc] = useState<any | null>(null);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [docRes, userRes] = await Promise.all([
+      const [docRes, userRes, statsRes] = await Promise.all([
         fetch('/api/documents', { cache: 'no-store' }),
-        fetch('/api/users', { cache: 'no-store' })
+        fetch('/api/users', { cache: 'no-store' }),
+        fetch('/api/stats', { cache: 'no-store' })
       ]);
       const docData = await docRes.json();
       const userData = await userRes.json();
       if (docData.success) setDocuments(docData.documents);
       if (userData.success) setUserList(userData.users);
+      if (statsRes.ok) {
+        const statsData = await statsRes.json();
+        if (statsData.success) setStats(statsData.stats);
+      }
     } catch (err) {
       console.error('Fetch data error:', err);
     } finally {
@@ -111,7 +122,7 @@ export default function Dashboard() {
             <div className="stat-label">Active Logged Users</div>
             <Users size={20} color="var(--primary)" />
           </div>
-          <div className="stat-value">{userList.length}</div>
+          <div className="stat-value">{stats.activeUsers || userList.length}</div>
           <div style={{ fontSize: '0.875rem', color: 'var(--success)', marginTop: '0.5rem', fontWeight: 500 }}>Live registered accounts</div>
         </div>
         
@@ -120,8 +131,8 @@ export default function Dashboard() {
             <div className="stat-label">Critical Incidents</div>
             <AlertTriangle size={20} color="var(--danger)" />
           </div>
-          <div className="stat-value" style={{ color: 'var(--danger)' }}>0</div>
-          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>No active emergency alerts</div>
+          <div className="stat-value" style={{ color: 'var(--danger)' }}>{stats.criticalIncidents}</div>
+          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>{stats.openIncidents} open incident{stats.openIncidents === 1 ? '' : 's'}</div>
         </div>
 
         <div className="card">
@@ -129,8 +140,8 @@ export default function Dashboard() {
             <div className="stat-label">Active Responders</div>
             <ShieldCheck size={20} color="var(--success)" />
           </div>
-          <div className="stat-value">--</div>
-          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>Active Monitoring</div>
+          <div className="stat-value">{stats.openIncidents}</div>
+          <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>Open incidents requiring review</div>
         </div>
 
         <div className="card">
@@ -138,8 +149,8 @@ export default function Dashboard() {
             <div className="stat-label">Avg Response Time</div>
             <Clock size={20} color="var(--warning)" />
           </div>
-          <div className="stat-value">--</div>
-          <div style={{ fontSize: '0.875rem', color: 'var(--success)', marginTop: '0.5rem', fontWeight: 500 }}>Real-time sync</div>
+          <div className="stat-value">{stats.recentAuditEvents}</div>
+          <div style={{ fontSize: '0.875rem', color: 'var(--success)', marginTop: '0.5rem', fontWeight: 500 }}>Audit events in the last 24 hours</div>
         </div>
       </div>
 

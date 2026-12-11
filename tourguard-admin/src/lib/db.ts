@@ -65,6 +65,22 @@ export async function openDb() {
         status TEXT DEFAULT 'SUCCESS',
         timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
       );
+
+      CREATE TABLE IF NOT EXISTS incidents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        incident_code TEXT UNIQUE NOT NULL,
+        user_email TEXT NOT NULL,
+        user_name TEXT,
+        type TEXT NOT NULL,
+        severity TEXT DEFAULT 'Medium',
+        description TEXT,
+        latitude REAL,
+        longitude REAL,
+        status TEXT DEFAULT 'Open',
+        assigned_to TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        resolved_at DATETIME
+      );
     `);
 
     const columns = await db.all(`PRAGMA table_info(users)`);

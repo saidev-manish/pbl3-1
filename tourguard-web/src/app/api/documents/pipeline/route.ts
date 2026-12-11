@@ -40,11 +40,11 @@ export async function POST(request: NextRequest) {
       userRole: 'UNKNOWN',
       action: 'PIPELINE_EXECUTION_ERROR',
       resource: 'DOCUMENT_PIPELINE',
-      details: { error: error.message },
+      details: { error: 'Document verification failed' },
       status: 'FAILED',
     });
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: 'Unable to run document verification' },
       { status: 500 }
     );
   }

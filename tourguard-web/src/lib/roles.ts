@@ -1,10 +1,11 @@
 export type AppRole = 'TOURIST' | 'VERIFICATION_OFFICER' | 'AUTHORITY_OFFICER' | 'SUPER_ADMIN';
 
-export const ADMIN_BASE_URL =
-  process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3000';
+export const ADMIN_BASE_URL = process.env.NEXT_PUBLIC_ADMIN_URL;
+export const WEB_BASE_URL = process.env.NEXT_PUBLIC_WEB_URL;
 
-export const WEB_BASE_URL =
-  process.env.NEXT_PUBLIC_WEB_URL || 'http://localhost:3001';
+if (!ADMIN_BASE_URL || !WEB_BASE_URL) {
+  throw new Error('Missing NEXT_PUBLIC_ADMIN_URL or NEXT_PUBLIC_WEB_URL');
+}
 
 /** Default landing page per role after login */
 export function getRoleHomePath(role: AppRole): string {

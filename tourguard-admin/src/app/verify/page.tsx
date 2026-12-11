@@ -7,6 +7,8 @@ export default function VerifyID() {
   const [documents, setDocuments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [actionError, setActionError] = useState('');
   const [previewDoc, setPreviewDoc] = useState<any | null>(null);
 
   // QR Code Scanner State
@@ -21,7 +23,8 @@ export default function VerifyID() {
   const fetchDocuments = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/documents', {
+      const statusQuery = statusFilter === 'All' ? '' : `?status=${encodeURIComponent(statusFilter)}`;
+      const res = await fetch(`/api/documents${statusQuery}`, {
         headers: {
           'x-user-role': 'AUTHORITY_OFFICER',
           'x-user-id': 'OFFICER-GHY-001',
@@ -33,6 +36,7 @@ export default function VerifyID() {
       }
     } catch (err) {
       console.error('Fetch documents error:', err);
+      setActionError('Unable to load the document review queue.');
     } finally {
       setLoading(false);
     }
@@ -40,7 +44,7 @@ export default function VerifyID() {
 
   useEffect(() => {
     fetchDocuments();
-  }, []);
+  }, [statusFilter]);
 
   // Execute QR Verification API
   const handleVerifyQRCode = async (tokenPayload?: string) => {
@@ -91,11 +95,11 @@ export default function VerifyID() {
         setPipelineResult(data.pipeline);
         fetchDocuments();
       } else {
-        alert(data.error || 'Failed to run verification pipeline');
+        setActionError(data.error || 'Failed to run verification pipeline');
       }
     } catch (err) {
       console.error('Pipeline error:', err);
-      alert('Error executing document verification pipeline');
+      setActionError('Error executing document verification pipeline.');
     } finally {
       setRunningPipelineDocId(null);
     }
@@ -127,9 +131,12 @@ export default function VerifyID() {
       const data = await res.json();
       if (data.success) {
         fetchDocuments();
+      } else {
+        setActionError(data.error || `Unable to mark document ${status.toLowerCase()}.`);
       }
     } catch (err) {
       console.error('Update status error:', err);
+      setActionError(`Unable to mark document ${status.toLowerCase()}.`);
     }
   };
 
@@ -178,6 +185,13 @@ export default function VerifyID() {
       <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '2rem' }}>
         Digital ID & Document Verification Pipeline
       </h1>
+
+      {actionError && (
+        <div style={{ marginBottom: '1rem', padding: '0.75rem 1rem', background: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError('')} style={{ border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>×</button>
+        </div>
+      )}
 
       {/* QR Code Verification Section */}
       <div className="card" style={{ marginBottom: '2rem', padding: '2rem' }}>
@@ -289,6 +303,15 @@ export default function VerifyID() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
+          </div>
+          <div style={{ minWidth: '170px' }}>
+            <label className="info-label" style={{ display: 'block', marginBottom: '0.5rem' }}>Review Queue</label>
+            <select className="input-field" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="All">All statuses</option>
+              <option value="Pending">Pending review</option>
+              <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
+            </select>
           </div>
           <button className="btn btn-primary" style={{ alignSelf: 'flex-end', height: '38px' }} onClick={fetchDocuments}>
             <Search size={16} /> Search DB
@@ -406,6 +429,16 @@ export default function VerifyID() {
                             onClick={() => handleUpdateStatus(doc.id, 'Approved')}
                           >
                             Approve
+                          </button>
+                        )}
+
+                        {doc.status !== 'Rejected' && (
+                          <button
+                            className="btn btn-outline"
+                            style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem', borderColor: 'var(--danger)', color: 'var(--danger)' }}
+                            onClick={() => handleUpdateStatus(doc.id, 'Rejected')}
+                          >
+                            Reject
                           </button>
                         )}
 

@@ -150,7 +150,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Admin API /api/qr/verify POST error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to verify QR code' }, { status: 500 });
   }
 }
 

@@ -148,18 +148,42 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
         }
       } catch (err: unknown) {
         if (active) {
-          const message = err instanceof Error ? err.message : 'Google OAuth login failed';
-          setError(message);
+          console.error('Google OAuth login error:', err);
+          setError('Google OAuth login failed');
           setLoading(false);
         }
       }
     };
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        handleOAuthSession(session);
+    const initializeAuthSession = async () => {
+      try {
+        let session: Session | null = null;
+        const oauthCode = new URLSearchParams(window.location.search).get('code');
+
+        if (oauthCode) {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(oauthCode);
+          if (error) throw error;
+          session = data.session;
+          window.history.replaceState({}, document.title, window.location.pathname);
+        } else {
+          const { data, error } = await supabase.auth.getSession();
+          if (error) throw error;
+          session = data.session;
+        }
+
+        if (session) {
+          await handleOAuthSession(session);
+        }
+      } catch (err: unknown) {
+        console.error('Google OAuth callback error:', err);
+        if (active) {
+          setError('Google sign-in failed. Please try again.');
+          setLoading(false);
+        }
       }
-    });
+    };
+
+    initializeAuthSession();
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
@@ -240,8 +264,8 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
         await completeAuth(data.user, name, true);
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Authentication failed';
-      setError(message);
+      console.error('Authentication error:', err);
+      setError('Authentication failed');
     } finally {
       setLoading(false);
     }
@@ -254,16 +278,19 @@ export default function AuthScreen({ onLoginSuccess }: AuthScreenProps) {
       if (typeof window !== 'undefined') {
         localStorage.setItem('pending_oauth_role', selectedRoleKey);
       }
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo: `${window.location.origin}/auth`,
+          skipBrowserRedirect: true,
         },
       });
       if (oauthError) throw oauthError;
+      if (!data.url) throw new Error('Supabase did not return a Google OAuth URL');
+      window.location.assign(data.url);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Google sign-in failed';
-      setError(message);
+      console.error('Google sign-in error:', err);
+      setError(err instanceof Error ? err.message : 'Google sign-in failed');
       setLoading(false);
     }
   };
